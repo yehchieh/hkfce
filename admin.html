@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>後台 — Crowde</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#121212;--panel:#1b1b1b;--line:#2b2b2b;--text:#eee;--muted:#8d8d8d;--orange:#f07a1a;--ok:#3fbf7f;--err:#ff5a5a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:"Lexend","Noto Sans TC",system-ui,sans-serif;font-weight:300;font-size:14px;height:100vh;display:grid;grid-template-rows:56px 1fr;overflow:hidden}
+  button{font:inherit;cursor:pointer}
+  /* top bar */
+  .top{display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:#0e0e0e}
+  .top h1{font-size:15px;font-weight:500;margin-right:auto}
+  .top h1 b{color:var(--orange);font-weight:600}
+  .status{font-size:12px;color:var(--muted);margin-right:8px}
+  .status.dirty{color:#ffb347}.status.ok{color:var(--ok)}.status.err{color:var(--err)}
+  .b{border:1px solid var(--line);background:#1d1d1d;color:var(--text);border-radius:8px;padding:7px 13px;font-size:13px;white-space:nowrap}
+  .b:hover{border-color:#444;background:#252525}
+  .b.primary{background:var(--orange);border-color:var(--orange);color:#141414;font-weight:500}
+  .b.primary:hover{background:#ff8c2e}
+  .b.ghost{background:transparent}
+  .b:disabled{opacity:.5;cursor:wait}
+
+  .main{display:grid;grid-template-columns:200px minmax(340px,440px) 1fr;min-height:0}
+  /* side tabs */
+  .tabs{border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+  .tabs button{background:none;border:0;color:var(--muted);text-align:left;padding:10px 12px;border-radius:8px}
+  .tabs button:hover{color:var(--text);background:#1a1a1a}
+  .tabs button.on{background:#242424;color:#fff}
+  .tabs button.on::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--orange);margin-right:8px;vertical-align:middle}
+  .tabs .sep{height:1px;background:var(--line);margin:12px 4px}
+  .tabs .hint{font-size:11.5px;color:var(--muted);line-height:1.6;padding:0 6px}
+  .tabs code{background:#262626;padding:1px 5px;border-radius:4px;color:#ffb347}
+
+  /* form */
+  .form{overflow:auto;padding:20px 20px 60px;border-right:1px solid var(--line)}
+  .form h2{font-size:16px;font-weight:500;margin-bottom:4px}
+  .form .desc{color:var(--muted);font-size:12px;margin-bottom:18px}
+  .group{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+  .group > .gt{font-size:12px;color:var(--orange);margin-bottom:10px;letter-spacing:.03em}
+  .f{margin-bottom:12px}
+  .f:last-child{margin-bottom:0}
+  .f label{display:block;font-size:12px;color:#bbb;margin-bottom:5px}
+  .f input[type=text],.f input[type=number],.f textarea{width:100%;background:#111;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 10px;font:inherit;font-size:13px;resize:vertical}
+  .f textarea{min-height:68px;line-height:1.5}
+  .f input:focus,.f textarea:focus{outline:none;border-color:var(--orange)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+  /* image field */
+  .img{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start}
+  .thumb{width:110px;height:80px;border-radius:8px;border:1px dashed #3a3a3a;background:#111 center/cover no-repeat;display:grid;place-items:center;color:#555;font-size:11px;cursor:pointer;position:relative;overflow:hidden}
+  .thumb.has{border-style:solid;color:transparent}
+  .thumb.drag{border-color:var(--orange)}
+  .img .ctrl{display:flex;flex-direction:column;gap:6px}
+  .img .ctrl .btns{display:flex;gap:6px}
+  .img .ctrl .b{padding:5px 10px;font-size:12px}
+  .img .ctrl input{font-size:12px !important;padding:6px 8px !important}
+  .img .size{font-size:11px;color:var(--muted)}
+
+  /* preview */
+  .preview{display:flex;flex-direction:column;min-width:0;background:#0b0b0b}
+  .pbar{display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .pbar .b{padding:4px 10px;font-size:12px}
+  .pbar .b.on{border-color:var(--orange);color:var(--orange)}
+  .pwrap{flex:1;display:flex;justify-content:center;overflow:auto;padding:12px}
+  iframe{border:0;background:#141414;border-radius:8px;width:100%;height:100%;transition:width .3s}
+  iframe.mobile{width:390px}
+
+  /* modal */
+  dialog{margin:auto;background:#1a1a1a;color:var(--text);border:1px solid var(--line);border-radius:14px;padding:22px;width:min(520px,92vw)}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog h3{font-size:16px;font-weight:500;margin-bottom:6px}
+  dialog p.s{font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:14px}
+  dialog .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  dialog ol{font-size:12.5px;color:#bbb;line-height:1.7;padding-left:18px;margin-bottom:14px}
+  dialog a{color:#ffb347}
+
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#222;border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:99;max-width:90vw}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  .toast.err{border-color:var(--err);color:#ffb0b0}
+
+  @media (max-width:1000px){
+    .main{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+    .tabs{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+    .tabs .sep,.tabs .hint{display:none}
+    .preview{display:none}
+    .top .hide-sm{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1><b>crowde.</b> 後台</h1>
+  <span class="status" id="status">載入中…</span>
+  <a class="b ghost hide-sm" href="index.html" target="_blank">開啟前台 ↗</a>
+  <button class="b ghost hide-sm" id="btnImport">匯入</button>
+  <button class="b ghost hide-sm" id="btnExport">匯出 content.json</button>
+  <button class="b ghost" id="btnReset">捨棄草稿</button>
+  <button class="b" id="btnSettings">⚙ 發布設定</button>
+  <button class="b primary" id="btnPublish">發布</button>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+</div>
+
+<div class="main">
+  <nav class="tabs" id="tabs"></nav>
+  <div class="form" id="form"></div>
+  <div class="preview">
+    <div class="pbar">即時預覽
+      <span style="margin-left:auto"></span>
+      <button class="b on" data-w="desktop">桌機</button>
+      <button class="b" data-w="mobile">手機</button>
+    </div>
+    <div class="pwrap"><iframe id="frame" src="index.html?preview=1" title="預覽"></iframe></div>
+  </div>
+</div>
+
+<!-- 發布設定 -->
+<dialog id="dlgSettings">
+  <h3>發布到 GitHub Pages</h3>
+  <p class="s">按「發布」時，後台會把文字存成 <code>content.json</code>、照片存進 <code>images/</code> 資料夾，直接寫回你的 GitHub repo，約 1 分鐘後網站就會更新。</p>
+  <ol>
+    <li>到 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">GitHub → Fine-grained token</a> 建立 token</li>
+    <li>Repository access 只選這個網站的 repo</li>
+    <li>Permissions → Contents 設為 <b>Read and write</b></li>
+  </ol>
+  <div class="f"><label>帳號（owner）</label><input type="text" id="sOwner" placeholder="例如 chieh"></div>
+  <div class="row2">
+    <div class="f"><label>Repo 名稱</label><input type="text" id="sRepo" placeholder="例如 crowde-site"></div>
+    <div class="f"><label>分支</label><input type="text" id="sBranch" placeholder="main"></div>
+  </div>
+  <div class="f"><label>網站所在資料夾（放在 repo 根目錄就留空）</label><input type="text" id="sPath" placeholder="例如 docs"></div>
+  <div class="f"><label>Token（只存在這台電腦的瀏覽器）</label><input type="text" id="sToken" placeholder="github_pat_…" autocomplete="off" style="-webkit-text-security:disc"></div>
+  <div class="actions">
+    <button class="b" id="sTest">測試連線</button>
+    <button class="b" onclick="dlgSettings.close()">取消</button>
+    <button class="b primary" id="sSave">儲存</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script src="content-default.js"></script>
+<script>
+/* ================= 欄位定義 =================
+   想新增可編輯欄位：在這裡加一行，並在 index.html 的 render() 用到它即可 */
+const SCHEMA = [
+  { id:'site', label:'網站與選單', desc:'瀏覽器分頁標題、Logo 與頂部選單文字',
+    groups:[
+      { title:'基本', fields:[['site.title','瀏覽器標題'],['site.logo','Logo 文字']] },
+      { title:'選單', fields:[['nav.services','選單 1（服務）'],['nav.about','選單 2（理念）'],['nav.results','選單 3（成果）'],['nav.cta','右側按鈕']] }
+    ]},
+  { id:'hero', label:'主視覺', desc:'第一屏的大標題、背景照片與兩張數據卡',
+    groups:[
+      { title:'背景', fields:[['hero.image','背景照片','image']] },
+      { title:'文字', fields:[['hero.title','大標題','textarea'],['hero.text','說明文字','textarea'],['hero.button','按鈕文字']] },
+      { title:'數據卡', fields:[['hero.stat1.value','黑卡 數字'],['hero.stat1.label','黑卡 說明','textarea'],['hero.stat2.value','白卡 數字'],['hero.stat2.label','白卡 說明','textarea']] },
+      { title:'底部大字', fields:[['hero.word1','左'],['hero.word2','右']] }
+    ]},
+  { id:'different', label:'服務特色', desc:'左側介紹 + 三張卡片（每張都能放照片）',
+    groups:[
+      { title:'左側介紹', fields:[['different.eyebrow','小標'],['different.title','標題','textarea'],['different.body1','內文 1','textarea'],['different.body2','內文 2','textarea']] },
+      ...[0,1,2].map(i => ({ title:`卡片 0${i+1}`, fields:[[`different.cards.${i}.image`,'卡片照片（可留空）','image'],[`different.cards.${i}.title`,'標題'],[`different.cards.${i}.text`,'內文','textarea']] }))
+    ]},
+  { id:'manifesto', label:'品牌理念', desc:'中間置中的大段文字',
+    groups:[ { title:'文字', fields:[['manifesto.kicker','上方小字','textarea'],['manifesto.text','主文','textarea']] } ]},
+  { id:'stats', label:'成果數據', desc:'兩個大方塊，數字捲動到時會跑動畫',
+    groups:[0,1].map(i => ({ title: i===0?'左方塊（深色）':'右方塊（橘色）', fields:[
+      [`stats.${i}.image`,'背景照片（可留空）','image'],
+      [`stats.${i}.value`,'數字','number'],[`stats.${i}.suffix`,'數字後綴（例如 + 或 %）'],[`stats.${i}.label`,'說明','textarea']] })) },
+  { id:'cta', label:'聯絡表單', desc:'頁尾的大標題與表單',
+    groups:[
+      { title:'內容', fields:[['cta.title','大標題'],['cta.image','表單背景照片（可留空）','image'],['cta.namePlaceholder','姓名欄提示字'],['cta.phonePlaceholder','電話欄提示字'],['cta.button','按鈕文字'],['cta.success','送出後顯示']] },
+      { title:'頁尾', fields:[['footer.left','左側文字'],['footer.right','右側文字']] }
+    ]}
+];
+
+/* ================= 狀態 ================= */
+const DRAFT_KEY = 'crowde-draft', CFG_KEY = 'crowde-gh';
+let content, published, current = 'site';
+const $ = id => document.getElementById(id);
+const frame = $('frame');
+
+const get = (o,p) => p.split('.').reduce((a,k) => a?.[k], o);
+const set = (o,p,v) => { const ks=p.split('.'); const last=ks.pop(); ks.reduce((a,k)=>a[k],o)[last]=v; };
+const clone = o => JSON.parse(JSON.stringify(o));
+// 舊內容缺欄位時，用預設值補齊
+const merge = (base, over) => {
+  if(Array.isArray(base)) return base.map((b,i) => merge(b, over?.[i]));
+  if(base && typeof base === 'object'){ const r={}; for(const k in base) r[k]=merge(base[k], over?.[k]); return r; }
+  return over ?? base;
+};
+
+function toast(msg, err){ const t=$('toast'); t.textContent=msg; t.className='toast show'+(err?' err':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast'+(err?' err':''),3200); }
+function setStatus(txt, cls=''){ const s=$('status'); s.textContent=txt; s.className='status '+cls; }
+
+/* ================= 介面 ================= */
+function buildTabs(){
+  $('tabs').innerHTML = SCHEMA.map(s => `<button data-id="${s.id}" class="${s.id===current?'on':''}">${s.label}</button>`).join('')
+    + `<div class="sep"></div><p class="hint">用 <code>[[ ]]</code> 包住的字會變成強調色。<br><br>按 Enter 換行，前台也會換行。<br><br>修改會自動存成草稿，按「發布」才會上線。</p>`;
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { current=b.dataset.id; buildTabs(); buildForm(); });
+}
+
+function buildForm(){
+  const sec = SCHEMA.find(s => s.id===current);
+  const f = $('form');
+  f.innerHTML = `<h2>${sec.label}</h2><p class="desc">${sec.desc}</p>` + sec.groups.map(g => `
+    <div class="group"><div class="gt">${g.title}</div>
+      ${g.fields.map(([path,label,type='text']) => fieldHTML(path,label,type)).join('')}
+    </div>`).join('');
+
+  f.querySelectorAll('[data-path]').forEach(el => {
+    const path = el.dataset.path;
+    if(el.dataset.kind === 'image'){ bindImage(el, path); return; }
+    el.value = get(content, path) ?? '';
+    el.oninput = () => { set(content, path, el.type==='number' ? (el.value===''?0:+el.value) : el.value); changed(); };
+  });
+}
+
+function fieldHTML(path,label,type){
+  const id = 'f_'+path.replace(/\./g,'_');
+  if(type==='image') return `
+    <div class="f"><label>${label}</label>
+      <div class="img" data-path="${path}" data-kind="image">
+        <div class="thumb">點擊或拖曳<br>上傳照片</div>
+        <div class="ctrl">
+          <div class="btns"><button class="b up" type="button">上傳</button><button class="b clr" type="button">移除</button></div>
+          <input type="text" class="url" placeholder="或貼上圖片網址 / images/xxx.jpg">
+          <span class="size"></span>
+          <input type="file" accept="image/*" hidden>
+        </div>
+      </div></div>`;
+  if(type==='textarea') return `<div class="f"><label for="${id}">${label}</label><textarea id="${id}" data-path="${path}"></textarea></div>`;
+  return `<div class="f"><label for="${id}">${label}</label><input id="${id}" type="${type}" data-path="${path}"></div>`;
+}
+
+function bindImage(box, path){
+  const thumb=box.querySelector('.thumb'), file=box.querySelector('input[type=file]'), url=box.querySelector('.url'), size=box.querySelector('.size');
+  const refresh = () => {
+    const v = get(content,path) || '';
+    thumb.classList.toggle('has', !!v);
+    thumb.style.backgroundImage = v ? `url("${v.replace(/"/g,'')}")` : '';
+    url.value = v.startsWith('data:') ? '' : v;
+    size.textContent = v.startsWith('data:') ? `新照片（約 ${Math.round(v.length*0.75/1024)} KB，發布時上傳）` : (v ? '' : '未設定，使用預設漸層');
+  };
+  const take = async f => {
+    if(!f || !f.type.startsWith('image/')) return toast('請選擇圖片檔', true);
+    try{ set(content, path, await compress(f)); refresh(); changed(); }
+    catch(e){ toast('照片讀取失敗：'+e.message, true); }
+  };
+  thumb.onclick = box.querySelector('.up').onclick = () => file.click();
+  file.onchange = () => take(file.files[0]);
+  box.querySelector('.clr').onclick = () => { set(content,path,''); refresh(); changed(); };
+  url.onchange = () => { set(content,path,url.value.trim()); refresh(); changed(); };
+  thumb.ondragover = e => { e.preventDefault(); thumb.classList.add('drag'); };
+  thumb.ondragleave = () => thumb.classList.remove('drag');
+  thumb.ondrop = e => { e.preventDefault(); thumb.classList.remove('drag'); take(e.dataTransfer.files[0]); };
+  refresh();
+}
+
+// 壓縮照片：最長邊 1920px、JPEG 品質 0.82
+function compress(file, max=1920, q=.82){
+  return new Promise((res,rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const r = Math.min(1, max/Math.max(img.width,img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width*r); c.height = Math.round(img.height*r);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = () => rej(new Error('無法讀取這張圖'));
+    img.src = u;
+  });
+}
+
+/* ================= 草稿 & 預覽 ================= */
+let saveT;
+function changed(){
+  sendPreview();
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try{ localStorage.setItem(DRAFT_KEY, JSON.stringify(content)); setStatus('● 草稿已自動儲存（尚未發布）','dirty'); }
+    catch(e){ setStatus('● 草稿太大無法自動儲存，請盡快發布或匯出','err'); }
+  }, 300);
+}
+let pvT;
+function sendPreview(){ clearTimeout(pvT); pvT=setTimeout(()=>frame.contentWindow?.postMessage({type:'crowde-preview', content}, '*'),120); }
+window.addEventListener('message', e => { if(e.source===frame.contentWindow && e.data?.type==='crowde-ready') sendPreview(); });
+
+document.querySelectorAll('.pbar [data-w]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.pbar [data-w]').forEach(x => x.classList.toggle('on', x===b));
+  frame.classList.toggle('mobile', b.dataset.w==='mobile');
+});
+
+/* ================= 匯入 / 匯出 / 重設 ================= */
+$('btnExport').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(content,null,2)],{type:'application/json'}));
+  a.download = 'content.json'; a.click();
+  toast('已下載 content.json（照片會內嵌在檔案裡）');
+};
+$('btnImport').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  try{ content = merge(window.DEFAULT_CONTENT, JSON.parse(await e.target.files[0].text())); buildForm(); changed(); toast('已匯入'); }
+  catch(err){ toast('檔案格式不對：'+err.message, true); }
+  e.target.value='';
+};
+$('btnReset').onclick = () => {
+  if(!confirm('捨棄所有未發布的修改，回到目前網站上的版本？')) return;
+  localStorage.removeItem(DRAFT_KEY); content = clone(published); buildForm(); sendPreview();
+  setStatus('已回到已發布版本','ok');
+};
+
+/* ================= GitHub 發布 ================= */
+const cfg = () => { try{ return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; }catch{ return {}; } };
+$('btnSettings').onclick = openSettings;
+function openSettings(){
+  const c = cfg();
+  $('sOwner').value=c.owner||''; $('sRepo').value=c.repo||''; $('sBranch').value=c.branch||'main'; $('sPath').value=c.path||''; $('sToken').value=c.token||'';
+  $('dlgSettings').showModal();
+}
+const readSettings = () => ({ owner:$('sOwner').value.trim(), repo:$('sRepo').value.trim(), branch:$('sBranch').value.trim()||'main', path:$('sPath').value.trim().replace(/^\/|\/$/g,''), token:$('sToken').value.trim() });
+$('sSave').onclick = () => { localStorage.setItem(CFG_KEY, JSON.stringify(readSettings())); $('dlgSettings').close(); toast('設定已儲存'); };
+$('sTest').onclick = async () => {
+  const c = readSettings();
+  try{
+    const r = await fetch(`https://api.github.com/repos/${c.owner}/${c.repo}`, {headers:ghHeaders(c)});
+    if(!r.ok) throw new Error(r.status===404 ? '找不到 repo，或 token 沒有這個 repo 的權限' : r.status===401 ? 'Token 無效' : 'HTTP '+r.status);
+    const j = await r.json();
+    toast(j.permissions?.push === false ? '連得到，但 token 沒有寫入權限' : '連線成功 ✓');
+  }catch(e){ toast('連線失敗：'+e.message, true); }
+};
+const ghHeaders = c => ({ Authorization:'Bearer '+c.token, Accept:'application/vnd.github+json' });
+
+function toBase64(bytes){ let s=''; for(let i=0;i<bytes.length;i+=0x8000) s+=String.fromCharCode.apply(null, bytes.subarray(i,i+0x8000)); return btoa(s); }
+
+async function putFile(c, relPath, base64, message){
+  const full = (c.path ? c.path+'/' : '') + relPath;
+  const api = `https://api.github.com/repos/${c.owner}/${c.repo}/contents/${full.split('/').map(encodeURIComponent).join('/')}`;
+  let sha;
+  const g = await fetch(api+'?ref='+encodeURIComponent(c.branch)+'&t='+Date.now(), {headers:ghHeaders(c)});
+  if(g.ok) sha = (await g.json()).sha;
+  const r = await fetch(api, {method:'PUT', headers:{...ghHeaders(c),'Content-Type':'application/json'}, body:JSON.stringify({message, content:base64, branch:c.branch, sha})});
+  if(!r.ok){ const j = await r.json().catch(()=>({})); throw new Error(`${relPath}：${j.message || 'HTTP '+r.status}`); }
+}
+
+$('btnPublish').onclick = async () => {
+  const c = cfg();
+  if(!c.owner || !c.repo || !c.token){ toast('請先完成發布設定'); return openSettings(); }
+  const btn = $('btnPublish'); btn.disabled = true;
+  try{
+    const out = clone(content);
+    // 1. 把新上傳的照片（data:）存成 images/xxx.jpg
+    const jobs = [];
+    (function walk(o){ for(const k in o){ const v=o[k];
+      if(typeof v==='string' && v.startsWith('data:image/')) jobs.push([o,k,v]);
+      else if(v && typeof v==='object') walk(v); } })(out);
+    for(let i=0;i<jobs.length;i++){
+      const [o,k,v] = jobs[i];
+      setStatus(`上傳照片 ${i+1}/${jobs.length}…`);
+      const ext = (v.match(/^data:image\/(\w+)/)||[])[1]?.replace('jpeg','jpg') || 'jpg';
+      const name = `images/img-${Date.now()}-${i}.${ext}`;
+      await putFile(c, name, v.split(',')[1], `上傳照片 ${name}`);
+      o[k] = name;
+    }
+    // 2. 寫入 content.json
+    setStatus('寫入內容…');
+    await putFile(c, 'content.json', toBase64(new TextEncoder().encode(JSON.stringify(out,null,2))), '後台更新網站內容');
+    content = out; published = clone(out);
+    localStorage.removeItem(DRAFT_KEY);
+    buildForm(); sendPreview();
+    setStatus('✓ 已發布，網站約 1 分鐘後更新','ok');
+    toast('發布成功！GitHub Pages 約 1 分鐘後更新');
+  }catch(e){
+    setStatus('發布失敗','err'); toast('發布失敗：'+e.message, true);
+  }finally{ btn.disabled = false; }
+};
+
+/* ================= 啟動 ================= */
+(async function init(){
+  try{
+    const r = await fetch('content.json?t='+Date.now());
+    published = merge(window.DEFAULT_CONTENT, r.ok ? await r.json() : {});
+  }catch{ published = clone(window.DEFAULT_CONTENT); }
+  let draft = null;
+  try{ draft = JSON.parse(localStorage.getItem(DRAFT_KEY)); }catch{}
+  content = draft ? merge(window.DEFAULT_CONTENT, draft) : clone(published);
+  setStatus(draft ? '● 有未發布的草稿' : '與網站同步', draft ? 'dirty' : 'ok');
+  buildTabs(); buildForm(); sendPreview();
+})();
+window.addEventListener('beforeunload', e => { if(localStorage.getItem(DRAFT_KEY) && $('status').classList.contains('err')) e.preventDefault(); });
+</script>
+</body>
+</html>
